@@ -14,6 +14,8 @@
 #include "vk_dlaa.h"
 #include "vk_fg.h"
 #include "vk_ffx.h"
+#include "vk_xess.h"
+#include "vk_xess_fg.h"
 #include "vk_fsr3.h"
 
 static VkCtx g_vk;
@@ -148,6 +150,7 @@ static int create_instance(void) {
     if (validate || ab_want) ext[n_ext++] = VK_EXT_DEBUG_UTILS_EXTENSION_NAME;
     if (vk_hdr_wanted() && instance_ext_present(VK_EXT_SWAPCHAIN_COLOR_SPACE_EXTENSION_NAME))   // HDR10 surface formats
         ext[n_ext++] = VK_EXT_SWAPCHAIN_COLOR_SPACE_EXTENSION_NAME;
+    vk_xess_instance_exts(ext, &n_ext, 12);
     vk_dlaa_instance_exts(ext, &n_ext, 12);
     VkApplicationInfo app = {.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO, .pApplicationName = "TotK Recomp",
                              .pEngineName = "TotK Recomp", .apiVersion = VK_API_VERSION_1_3};
@@ -351,6 +354,8 @@ static int create_device(void) {
         CHAIN(fbl, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ATTACHMENT_FEEDBACK_LOOP_LAYOUT_FEATURES_EXT);
         CHAIN(lr, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DYNAMIC_RENDERING_LOCAL_READ_FEATURES_KHR);
     }
+    vk_xess_fg_device_exts(ep, ne, ext, &n_ext, 40);
+    vk_xess_device_exts(g_vk.instance, g_vk.phys, ep, ne, ext, &n_ext, 40);
     vk_dlaa_device_exts(ep, ne, ext, &n_ext, 40);   // NGX's or FSR 4's; the twelve slots after it stay for the nine below
     // FSR 4's shader extensions (vk_ffx_device_exts) are enabled with their features, as far as the driver reports them
     for (uint32_t i = 0; i < n_ext; i++) {
@@ -475,9 +480,18 @@ static int create_device(void) {
                                           .queueFamilyIndex = g_vk.xfer_family, .queueCount = 1, .pQueuePriorities = &prio};
         nqi = 2;
     }
-    VkDeviceCreateInfo di = {.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO, .pNext = &c->f2, .queueCreateInfoCount = nqi,
+    FeatureChain native_features = *c;
+    void *enabled_features = &c->f2;
+    vk_xess_device_features(g_vk.instance, g_vk.phys, &enabled_features, sizeof *c);
+    VkDeviceCreateInfo di = {.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO, .pNext = enabled_features, .queueCreateInfoCount = nqi,
                              .pQueueCreateInfos = qi, .enabledExtensionCount = n_ext, .ppEnabledExtensionNames = ext};
     VkResult r = vkCreateDevice(g_vk.phys, &di, NULL, &g_vk.device);
+    if (r != VK_SUCCESS && vk_upscaler_engine() == UPSCALER_XESS) {
+        rt_log("xess: device creation refused (%d); retrying the native feature chain", (int)r);
+        *c = native_features; di.pNext = &c->f2;
+        vk_xess_device_refuse(); g_vk.device = VK_NULL_HANDLE;
+        r = vkCreateDevice(g_vk.phys, &di, NULL, &g_vk.device);
+    }
     free(c);
     if (r != VK_SUCCESS) { rt_log("vk: vkCreateDevice failed (%d)", (int)r); return 0; }
     vkGetDeviceQueue(g_vk.device, g_vk.gfx_family, 0, &g_vk.gfx_queue);
@@ -523,6 +537,7 @@ static void destroy_all(void) {
     if (g_vk.device) vk_fg_release();
     if (g_vk.device) fsr3_release();
     if (g_vk.device) vk_ffx_release();
+    if (g_vk.device) vk_xess_release();
     if (g_vk.device) vk_astc_release();
     if (g_vk.device) vk_deswz_release();
     if (g_vk.device) vk_crumbs_release();

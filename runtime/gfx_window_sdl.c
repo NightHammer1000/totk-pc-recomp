@@ -290,6 +290,8 @@ static void make_surface(void *arg) {
     }
 }
 
+void *wsys_native_window(void) { return NULL; }
+
 VkSurfaceKHR wsys_surface(VkInstance inst) {
     SurfaceReq r = {inst, VK_NULL_HANDLE};
     run_on_window(make_surface, &r);

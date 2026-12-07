@@ -79,7 +79,8 @@ of them.
    .venv-py314\Scripts\python tools\extract.py
    ```
 
-   `--skip-base-romfs` leaves out the base game's 17 GB RomFS image (`extracted0omfs`): no build step reads it, and
+   `--skip-base-romfs` leaves out the base game's 17 GB RomFS image (`extracted0
+omfs`): no build step reads it, and
    the update merge verifies what it takes from the base game file. Only a build of 1.0.0 itself needs it.
 
 4. Shader translator (no game files; again after a change to its sources, and `tools\make_release.py` stops on an older
@@ -293,3 +294,23 @@ to `build\<ver>\shaders\` and runs it through the translator and `spirv-val`; fa
 
 - Ghidra 12.1.2 with Adubbz's Ghidra-Switch-Loader in `toolchain\ghidra\` (JDK 21) opens the game modules (NSO).
 - `tools\fetch_refs.sh` clones the upstream projects this port builds on into `refs\`, read-only.
+
+
+### Intel XeSS
+
+Windows runtime builds fetch the pinned Intel XeSS 3.0.2 SDK with
+`python tools/fetch_xess.py` into ignored `toolchain/xess`. Only its headers are
+used while compiling; Intel's DLLs are loaded at runtime from `xess/` beside
+`totk.exe`. The installer option `--xess` downloads the matching SR, FG and XeLL
+DLLs plus the SDK license notices. No ReScaleFrame runtime is required.
+
+`scene_upscaler = xess` uses the renderer's existing `dlss` quality control and
+its native Vulkan scene/depth/motion inputs. As with the other upstream scene
+upscalers, choosing an engine requires a restart; quality changes apply live.
+`frame_gen = xess` is independent of the scene upscaler and switches live. On
+Windows it replaces Vulkan WSI with Intel's DX12 swapchain, sharing dedicated
+images and a timeline fence with Vulkan. HDR output keeps frame generation off.
+
+Checks: `python tests/xess_camera_check.py --cc <clang> --deps <Vulkan-deps>`
+and `python tests/xess_install_test.py`, followed by the runtime probes and a
+world run exercising SR, FG, provider changes and window resizing.

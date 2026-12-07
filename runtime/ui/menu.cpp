@@ -647,11 +647,11 @@ static void row_hud_width(void) {
 // same note. FSR 4 is Windows only (AMD ships no Linux libraries): elsewhere it is left out without a note.
 // Returns the value the settings name ("off", "dlss", "fsr3", "fsr4"; without scene_upscaler, dlaa = 1 is "dlss").
 static const char *row_scene_upscaler(void) {
-    enum { N = 4 };
-    static const char *const all[N] = {"off", "dlss", "fsr3", "fsr4"};
-    static const int engines[N] = {UPSCALER_OFF, UPSCALER_DLSS, UPSCALER_FSR3, UPSCALER_FSR4};
+    enum { N = 5 };
+    static const char *const all[N] = {"off", "dlss", "fsr3", "fsr4", "xess"};
+    static const int engines[N] = {UPSCALER_OFF, UPSCALER_DLSS, UPSCALER_FSR3, UPSCALER_FSR4, UPSCALER_XESS};
     static const UiTextId ids[N] = {UI_MENU_SCENE_UPSCALER_OFF, UI_MENU_SCENE_UPSCALER_DLSS, UI_MENU_SCENE_UPSCALER_FSR3,
-                                    UI_MENU_SCENE_UPSCALER_FSR4};
+                                    UI_MENU_SCENE_UPSCALER_FSR4, UI_MENU_SCENE_UPSCALER_XESS};
     const char *now = cfg_scene_upscaler();
     const char *vals[N], *names[N];
     static char note[256];
@@ -660,7 +660,7 @@ static const char *row_scene_upscaler(void) {
     for (int i = 0; i < N; i++) {
         int why = vk_upscaler_missing(engines[i]);
         if (why && (why != UPSCALER_MISSING_OS || !strcmp(now, all[i]))) {
-            UiTextId t = engines[i] == UPSCALER_FSR4
+            UiTextId t = engines[i] == UPSCALER_XESS ? UI_MENU_SCENE_UPSCALER_NO_XESS : engines[i] == UPSCALER_FSR4
                              ? (why == UPSCALER_MISSING_DLL  ? UI_MENU_SCENE_UPSCALER_NO_FSR4_DLL
                                 : why == UPSCALER_MISSING_OS ? UI_MENU_SCENE_UPSCALER_NO_FSR4_OS
                                                              : UI_MENU_SCENE_UPSCALER_NO_FSR4_GPU)
@@ -902,8 +902,8 @@ static void row_play_time(void) {
 static void tab_game(float scale) {
     opt_begin("##game", scale);
     row_fps_limit();
-    static const UiTextId frame_gen[] = {UI_MENU_FRAME_GEN_OFF, UI_MENU_FRAME_GEN_FSR3};
-    opt_choice("TOTK_FRAME_GEN", UI_MENU_FRAME_GEN, frame_gen, 2, UI_MENU_FRAME_GEN_DESC);
+    static const UiTextId frame_gen[] = {UI_MENU_FRAME_GEN_OFF, UI_MENU_FRAME_GEN_FSR3, UI_MENU_FRAME_GEN_XESS};
+    opt_choice("TOTK_FRAME_GEN", UI_MENU_FRAME_GEN, frame_gen, 3, UI_MENU_FRAME_GEN_DESC);
     opt_toggle("TOTK_FRAME_QUEUE", UI_MENU_FRAME_QUEUE, UI_MENU_FRAME_QUEUE_DESC);
     row_game_lang();
     static const UiTextId mode[] = {UI_MENU_MODE_DOCKED, UI_MENU_MODE_HANDHELD};
@@ -1823,7 +1823,7 @@ static void perf_picture(const MenuTarget *t, const ImVec4 &c) {
                     : !strcmp(m, "ultra_performance") ? UI_MENU_DLSS_ULTRA
                                                         : UI_MENU_DLSS_DLAA;
         snprintf(v[6], sizeof v[6], "%s, %s",
-                 menu_text(up == UPSCALER_FSR4   ? UI_MENU_SCENE_UPSCALER_FSR4
+                 menu_text(up == UPSCALER_XESS ? UI_MENU_SCENE_UPSCALER_XESS : up == UPSCALER_FSR4   ? UI_MENU_SCENE_UPSCALER_FSR4
                            : up == UPSCALER_FSR3 ? UI_MENU_SCENE_UPSCALER_FSR3
                                                  : UI_MENU_SCENE_UPSCALER_DLSS),
                  menu_text(mt));

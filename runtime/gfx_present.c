@@ -29,6 +29,7 @@
 #include "ui/menu.h"
 #include "vk.h"
 #include "vk_fg.h"
+#include "vk_xess_fg.h"
 
 #define FRAMES 2
 #define MAX_IMAGES 16
@@ -139,6 +140,8 @@ double gfx_window_refresh_hz(void) { return plat_cas32(&g_rate_mhz, 0, 0) / 1000
 // ---- swapchain and present state (g_pl)
 static PlatRMutex g_pl;
 static VkSwapchainKHR g_sc;
+static int g_xess_requested;
+static int have_swapchain(void) { return g_sc || vk_xess_fg_live(); }
 static VkFormat g_sc_fmt;
 static int g_sc_hdr;                        // HDR10 (TOTK_HDR, vk_hdr.c): PQ code values in Rec. 2020
 static VkExtent2D g_sc_ext;
@@ -286,7 +289,7 @@ static void window_settings_live(void) {
         if (started) plat_xchg32(&g_dirty, 1);
     }
     // frame_gen switched in the menu: the swapchain is built again with its image count
-    if (started && g_fg_images >= 0 && (vk_fg_engine() != VK_FG_OFF) != g_fg_images) plat_xchg32(&g_dirty, 1);
+    if (started && g_fg_images >= 0 && (vk_fg_engine() == VK_FG_FSR3) != g_fg_images) plat_xchg32(&g_dirty, 1);
     if (started) gfx_window_apply_settings();
     reflex_apply_locked();
     started = 1;
@@ -376,6 +379,7 @@ uint64_t vk_reflex_frame_begin(void) {
     uint64_t id = __atomic_add_fetch(&g_reflex_frame_next, 1, __ATOMIC_RELAXED);
     __atomic_store_n(&g_reflex_frame, id, __ATOMIC_RELAXED);
     if (rt_trace & RT_TRACE_PERF) g_lat_start[id % LAT_RING].start_ns = kern_now_ns(), g_lat_start[id % LAT_RING].id = id;
+    vk_xess_fg_sleep(id);
     return id;
 }
 
@@ -422,16 +426,18 @@ uint64_t vk_reflex_submit_id(void) { return t_reflex_submit ? t_reflex_submit : 
 
 // The present thread, before the blit of frame id: the present of that blit carries id.
 void vk_reflex_present_frame(uint64_t id) {
-    // g_blit_pid feeds flip_locked's VkPresentIdKHR (Reflex) and latency_note (TOTK_TRACE=perf); with neither, the
-    // present skips the lock
-    VkCtx *c = vk_ctx();
-    if (!vk_has_reflex() && !(c && c->has_amd_antilag) && !(rt_trace & RT_TRACE_PERF)) return;
+    // The acquired game image carries its ID through the present worker even
+    // without Reflex or Anti-Lag: XeSS-FG's DX12 present uses the same identity.
     plat_rmutex_lock(&g_pl);
     g_blit_pid = id;
     plat_rmutex_unlock(&g_pl);
 }
 
 void vk_reflex_marker(int marker, uint64_t pid) {
+    // The final Vulkan blit closes XeLL render submission; intermediate scene
+    // submissions do not emit its end marker.
+    if (marker != 3 || !vk_xess_fg_live()) vk_xess_fg_marker(pid, marker);
+    if (vk_xess_fg_live()) return;
     VkCtx *c = vk_ctx();
     if (!c || !c->has_nv_reflex || !g_reflex_marker || g_reflex_mode <= 0 || !g_sc || !pid) return;
     plat_rmutex_lock(&g_pl);
@@ -447,6 +453,7 @@ void vk_reflex_marker(int marker, uint64_t pid) {
 }
 
 void vk_reflex_sleep(void) {
+    if (vk_xess_fg_live()) return;
     VkCtx *c = vk_ctx();
     if (!c || !c->has_nv_reflex || !g_reflex_sleep || !g_reflex_sem || g_reflex_mode <= 0 || !g_sc) return;
     uint64_t val = __atomic_add_fetch(&g_reflex_val, 1, __ATOMIC_RELAXED);
@@ -479,6 +486,7 @@ static PFN_vkAntiLagUpdateAMD g_antilag_update;
 // g_pl held): both carry the frame's ID, as the spec asks of a frame's two calls. The first call of either thread loads
 // the entry point; the atomics keep that load race-free.
 static void antilag_update(VkAntiLagStageAMD stage, uint64_t frame) {
+    if (vk_xess_fg_live()) return;
     VkCtx *c = vk_ctx();
     if (!c || !c->has_amd_antilag || !frame) return;
     PFN_vkAntiLagUpdateAMD fn = __atomic_load_n(&g_antilag_update, __ATOMIC_ACQUIRE);
@@ -538,8 +546,17 @@ static void flip_one(void) {
     int generated = g_flip_gen[0];
     g_flip_idx[0] = g_flip_idx[1], g_flip_pid[0] = g_flip_pid[1], g_flip_gen[0] = g_flip_gen[1];
     g_flip_n--;
-    if (!g_sc) return;
+    if (!have_swapchain()) return;
     VkCtx *c = vk_ctx();
+    if (vk_xess_fg_live()) {
+        vk_xess_fg_marker(frame_pid, 3);
+        vk_xess_fg_marker(frame_pid, 4);
+        VkResult result = vk_xess_fg_present(idx, g_render_done[idx], frame_pid, !strcmp(cfg_value("TOTK_VK_PRESENT"), "fifo"));
+        vk_xess_fg_marker(frame_pid, 5);
+        if (result != VK_SUCCESS) rt_fatal("xess-fg: presentation failed (%d)", (int)result);
+        __atomic_add_fetch(&g_shown, vk_xess_fg_last_shown(), __ATOMIC_RELAXED);
+        return;
+    }
     uint64_t pid = 0;
     VkPresentIdKHR pid_info = {0};
     // A generated picture goes out between two frames whose IDs follow each other: no ID is left for it, and the
@@ -629,11 +646,44 @@ static int build_swapchain(void) {
         if (fmts[i].format == VK_FORMAT_R8G8B8A8_UNORM && fmts[i].colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR) { sf = fmts[i]; found = 1; }
     // Frame generation's pair holds two images acquired at once (the generated picture's blit waits while the game's
     // frame is blitted): one image more, while frame_gen names a generator
-    int fg_images = vk_fg_engine() != VK_FG_OFF;
+    int fg_images = vk_fg_engine() == VK_FG_FSR3;
     uint32_t count = caps.minImageCount + 1 + (fg_images ? 1u : 0u);
     if (caps.maxImageCount && count > caps.maxImageCount) count = caps.maxImageCount;
     if (count > 8) count = 8;
 
+    int wants_xess = vk_fg_engine() == VK_FG_XESS;
+    if (vk_xess_fg_live() || wants_xess) {
+        // submit_sync drains the present worker before replay records the next
+        // list. This present's scene lists are submitted, so idle covers all
+        // borrowed guides before replacing the sole HWND presentation owner.
+        vk_queue_lock(); vkDeviceWaitIdle(c->device); vk_queue_unlock();
+        for (uint32_t i = 0; i < g_sc_n; ++i) {
+            vkDestroySemaphore(c->device, g_render_done[i], NULL);
+            if (g_sc_view[i]) vkDestroyImageView(c->device, g_sc_view[i], NULL);
+            g_sc_view[i] = VK_NULL_HANDLE;
+        }
+        g_sc_n = 0;
+        if (g_sc) vkDestroySwapchainKHR(c->device, g_sc, NULL), g_sc = VK_NULL_HANDLE;
+        if (!vk_xess_fg_close()) return 0;
+        if (wants_xess && !hdr && vk_xess_fg_open(wsys_native_window(), ext.width, ext.height, g_sc_img)) {
+            g_sc_fmt = VK_FORMAT_B8G8R8A8_UNORM; g_sc_hdr = 0; g_sc_ext = ext; g_sc_n = 3;
+            vk_hdr_set_active(0);
+            VkSemaphoreCreateInfo semi = {.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
+            for (uint32_t i = 0; i < g_sc_n; ++i) {
+                vkCreateSemaphore(c->device, &semi, NULL, &g_render_done[i]);
+                VkImageViewCreateInfo vi = {.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO, .image = g_sc_img[i],
+                    .viewType = VK_IMAGE_VIEW_TYPE_2D, .format = g_sc_fmt,
+                    .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}};
+                vkCreateImageView(c->device, &vi, NULL, &g_sc_view[i]);
+            }
+            g_fg_images = 0;
+            g_xess_requested = wants_xess; free_capture();
+            return 1;
+        }
+        if (!vk_xess_fg_close()) return 0;
+        if (wants_xess) rt_log("xess-fg: unavailable for this configuration; using Vulkan presentation");
+    }
+    g_xess_requested = wants_xess;
     vk_queue_lock();
     vkDeviceWaitIdle(c->device);
     VkSwapchainKHR old = g_sc;
@@ -915,10 +965,11 @@ static int present_image(VkImage src, VkImageLayout layout, VkFormat fmt, int w,
     plat_rmutex_lock(&g_pl);
     if (pair != 2) flip_locked();
     if (plat_cas32(&g_hold, 0, 0)) goto out;
-    if (!g_sc || plat_cas32(&g_dirty, 0, 0)) {
-        if (!wsys_minimized() && !create_swapchain() && !g_sc) goto out;
+    if ((vk_fg_engine() == VK_FG_XESS) != g_xess_requested) plat_xchg32(&g_dirty, 1);
+    if (!have_swapchain() || plat_cas32(&g_dirty, 0, 0)) {
+        if (!wsys_minimized() && !create_swapchain() && !have_swapchain()) goto out;
     }
-    if (wsys_minimized() || !g_sc) goto out;
+    if (wsys_minimized() || !have_swapchain()) goto out;
 
     unsigned slot = g_frame % FRAMES;
     VkResult fr = vkWaitForFences(c->device, 1, &g_fence[slot], VK_TRUE, 5000000000ull);
@@ -932,11 +983,11 @@ static int present_image(VkImage src, VkImageLayout layout, VkFormat fmt, int w,
     }
     __atomic_store_n(&g_src[slot].busy, 0, __ATOMIC_RELEASE);
     uint32_t idx = 0;
-    VkResult r = vkAcquireNextImageKHR(c->device, g_sc, 1000000000ull, g_acquire[slot], VK_NULL_HANDLE, &idx);
+    VkResult r = (vk_xess_fg_live() ? vk_xess_fg_acquire(g_acquire[slot], &idx) : vkAcquireNextImageKHR(c->device, g_sc, 1000000000ull, g_acquire[slot], VK_NULL_HANDLE, &idx));
     if (r == VK_ERROR_OUT_OF_DATE_KHR) {
         plat_xchg32(&g_dirty, 1);
         if (!create_swapchain()) goto out;
-        r = vkAcquireNextImageKHR(c->device, g_sc, 1000000000ull, g_acquire[slot], VK_NULL_HANDLE, &idx);
+        r = (vk_xess_fg_live() ? vk_xess_fg_acquire(g_acquire[slot], &idx) : vkAcquireNextImageKHR(c->device, g_sc, 1000000000ull, g_acquire[slot], VK_NULL_HANDLE, &idx));
     }
     vk_device_fault_report(r);
     if (r != VK_SUCCESS && r != VK_SUBOPTIMAL_KHR) goto out;     // lost, not ready: skip the frame
@@ -1021,6 +1072,7 @@ static int present_image(VkImage src, VkImageLayout layout, VkFormat fmt, int w,
             sync_barrier(cb, psrc, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL, VK_PIPELINE_STAGE_2_TRANSFER_BIT, 0,
                          VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, 0);
     }
+    if (vk_xess_fg_live()) vk_xess_fg_composite(cb, g_blit_pid, fmt, rect, to);
     // last: the image's layout, and the stage and access of its last write, as each step leaves it
     VkImageLayout last = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
     VkPipelineStageFlags2 last_stage = VK_PIPELINE_STAGE_2_TRANSFER_BIT;
@@ -1066,7 +1118,7 @@ static int present_image(VkImage src, VkImageLayout layout, VkFormat fmt, int w,
         last_write = 0;
         record_thumb(cb, dst, slot);
     }
-    sync_barrier(cb, dst, last, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR, last_stage, last_write, VK_PIPELINE_STAGE_2_NONE, 0);
+    sync_barrier(cb, dst, last, vk_xess_fg_live() ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_PRESENT_SRC_KHR, last_stage, last_write, VK_PIPELINE_STAGE_2_NONE, 0);
     vk_crumb(cb, VK_CRUMB_PRESENT_END, crumb);
     vkEndCommandBuffer(cb);
 
@@ -1196,6 +1248,7 @@ void gfx_window_release_vk(void) {
             g_sc_view[i] = VK_NULL_HANDLE;
         }
         if (g_pool) vkDestroyCommandPool(c->device, g_pool, NULL);
+        if (!vk_xess_fg_close()) rt_fatal("xess-fg: presenter retirement refused");
         if (g_sc) vkDestroySwapchainKHR(c->device, g_sc, NULL);
         if (g_surface) vkDestroySurfaceKHR(c->instance, g_surface, NULL);
         g_sc = VK_NULL_HANDLE; g_surface = VK_NULL_HANDLE; g_pool = VK_NULL_HANDLE; g_sc_n = 0;

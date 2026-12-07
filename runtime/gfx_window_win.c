@@ -35,6 +35,7 @@ static int g_fs_pending;                   // window thread: TOTK_FULLSCREEN wai
 static volatile int32_t g_dpi = USER_DEFAULT_SCREEN_DPI;   // the window's DPI, set by the window thread
 
 HWND gfx_window_handle(void) { return g_hwnd; }
+void *wsys_native_window(void) { return g_hwnd; }
 
 int gfx_window_vk_extensions(const char **out, int max) {
     if (max < 2) return 0;

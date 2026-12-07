@@ -34,6 +34,7 @@
 // has been tested on an HDR display.
 #include "vk_fg.h"
 #include "vk_fsr3.h"
+#include "vk_xess_fg.h"
 
 #include <malloc.h>
 #include <math.h>
@@ -291,7 +292,7 @@ extern "C" VkFgEngine vk_fg_engine(void) {
     unsigned v = cfg_version();
     if (__atomic_load_n(&seen, __ATOMIC_ACQUIRE) != v + 1) {
         const char *s = cfg_value("TOTK_FRAME_GEN");
-        int n = !strcmp(s, "fsr3") ? VK_FG_FSR3 : VK_FG_OFF;
+        int n = !strcmp(s, "fsr3") ? VK_FG_FSR3 : !strcmp(s, "xess") ? VK_FG_XESS : VK_FG_OFF;
         static char said[16];
         if (strncmp(said, s, sizeof said - 1)) {
             snprintf(said, sizeof said, "%s", s);
@@ -349,11 +350,12 @@ extern "C" void vk_fg_init(void) {
     if (vk_fg_engine() == VK_FG_FSR3) start();
 }
 
-extern "C" int vk_fg_active(void) { return g.live && vk_fg_engine() != VK_FG_OFF; }
+extern "C" int vk_fg_active(void) { return vk_fg_engine() == VK_FG_XESS ? vk_xess_fg_live() : g.live && vk_fg_engine() == VK_FG_FSR3; }
 
 extern "C" void vk_fg_menu(int open) { __atomic_store_n(&g.menu, open, __ATOMIC_RELAXED); }
 
 extern "C" int vk_fg_wanted(void) {
+    if (vk_fg_engine() == VK_FG_XESS) return vk_xess_fg_live() && !cfg_bool("TOTK_HDR") && !__atomic_load_n(&g.menu, __ATOMIC_RELAXED);
     if (vk_fg_engine() != VK_FG_FSR3) return 0;
     if (!started) start();   // turned on in the menu: the contexts now; the first prepare makes them for the scene
     if (!g.live || g.failed) return 0;
@@ -377,6 +379,12 @@ static struct {
 } cam;
 
 extern "C" int vk_fg_camera(const float *r, int minus_w, const float dr[2], VkFgScene *s) {
+    memcpy(s->view_matrix, r, 12 * sizeof(float));
+    s->view_matrix[12] = s->view_matrix[13] = s->view_matrix[14] = 0; s->view_matrix[15] = 1;
+    memcpy(s->projection_matrix, r + 28, 16 * sizeof(float));
+    float scale = (dr[1] - dr[0]) * (minus_w ? 0.5f : 1.0f);
+    float bias = dr[0] + (minus_w ? 0.5f * (dr[1] - dr[0]) : 0.0f);
+    for (int k = 0; k < 4; ++k) s->projection_matrix[8 + k] = scale * r[36 + k] + bias * r[40 + k];
     // rows 0-2: the view, 3x4 by rows (right, up, back; the translation in .w); rows 7-10: the projection
     const float *v0 = r, *v1 = r + 4, *v2 = r + 8, *py = r + 8 * 4, *pz = r + 9 * 4, *pw = r + 10 * 4;
     for (int k = 0; k < 3; k++) {
@@ -597,6 +605,7 @@ static VkFormat unorm_of(VkFormat f) {  // (the bytes as written: an sRGB image 
 
 // ---------------------------------------------------------------- the frame
 extern "C" int vk_fg_prepare(VkCommandBuffer cb, const VkFgScene *s) {
+    if (vk_fg_engine() == VK_FG_XESS) { rec_drain(); return vk_xess_fg_prepare(cb, s); }
     g.prepared = false;
     if (g.failed || !g.scratch_shared) return 0;
     // The game's dynamic resolution moves the scene between sizes (1600x896, 1432x808 and 1280x720 under a 1920x1080
@@ -700,6 +709,7 @@ static void copy_whole(VkCommandBuffer cb, VkImage src, uint32_t level, uint32_t
 
 extern "C" int vk_fg_hudless(VkCommandBuffer cb, VkImage src, VkFormat fmt, uint32_t level, uint32_t layer, uint32_t w,
                              uint32_t h, int hdr) {
+    if (vk_fg_engine() == VK_FG_XESS) { rec_drain(); return vk_xess_fg_hudless(cb, src, fmt, level, layer, w, h, hdr); }
     if (!g.prepared || g.failed) return 0;
     VkFormat hf = hdr ? hdr_format(fmt) : VK_FORMAT_R8G8B8A8_UNORM;
     if (!images_for(cb, w, h, hf, hdr && hf != fmt)) return 0;
@@ -836,6 +846,7 @@ static bool fg_wait_ring(uint64_t fence) {
 
 extern "C" int vk_fg_generate(VkCommandBuffer cb, uint64_t fence, uint64_t frame, VkImage win, VkFormat fmt, uint32_t w,
                               uint32_t h) {
+    if (vk_fg_engine() == VK_FG_XESS) return vk_xess_fg_generate(fence);
     if (!g.prepared || !g.hl_ok || g.failed) return 0;
     VkFormat wf = unorm_of(fmt);
     if (g.hl_hdr) {
@@ -978,6 +989,7 @@ extern "C" void vk_fg_frame(void) {
 }
 
 extern "C" void vk_fg_exit_log(void) {
+    if (vk_fg_engine() == VK_FG_XESS) return; // the DX12 owner reports its actual SDK presentations
     static int done;
     if (done || !g.ncpu) return;
     done = 1;
@@ -992,7 +1004,7 @@ extern "C" void vk_fg_exit_log(void) {
 }
 
 extern "C" VkImage vk_fg_present_gen(VkImage presented, VkFormat *fmt) {
-    if (g.test || !g.show_out || presented != g.show_win) return VK_NULL_HANDLE;
+    if (vk_fg_engine() != VK_FG_FSR3 || g.test || !g.show_out || presented != g.show_win) return VK_NULL_HANDLE;
     *fmt = g.show_out_fmt;
     return g.show_out;
 }

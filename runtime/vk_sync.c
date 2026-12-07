@@ -655,9 +655,9 @@ uint64_t vk_sync_submit(const uint64_t *handles, int n) {
                         .pCommandBufferInfos = pro ? cbi : cbi + 1, .signalSemaphoreInfoCount = part_sem ? 2 : 1,
                         .pSignalSemaphoreInfos = sig};
     ts_submitted();
-    if (recorded && c->has_nv_reflex) vk_reflex_marker(2, lsid.presentID);   // VK_LATENCY_MARKER_RENDERSUBMIT_START_NV
+    if (recorded) vk_reflex_marker(2, vk_reflex_submit_id());   // VK_LATENCY_MARKER_RENDERSUBMIT_START_NV
     VkResult r = rec_submit(&si);   // by the recorder when it recorded the part
-    if (recorded && c->has_nv_reflex) vk_reflex_marker(3, lsid.presentID);   // VK_LATENCY_MARKER_RENDERSUBMIT_END_NV
+    if (recorded) vk_reflex_marker(3, vk_reflex_submit_id());   // VK_LATENCY_MARKER_RENDERSUBMIT_END_NV
     if (r != VK_SUCCESS) {
         vk_device_fault_report(r);
         rt_fatal("vk: vkQueueSubmit2 of value %llu failed (%d)", (unsigned long long)fence, (int)r);

@@ -4,6 +4,7 @@
 #include "vk.h"
 
 // ---- what the back end provides
+void *wsys_native_window(void); // HWND on Windows, NULL on other window systems
 int wsys_open(void);                       // makes the window (and its thread); 0 on failure. Once.
 VkSurfaceKHR wsys_surface(VkInstance inst);   // a new Vulkan surface of the window; VK_NULL_HANDLE on failure
 void wsys_client_size(int *w, int *h);     // the drawable area in pixels

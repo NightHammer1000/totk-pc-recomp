@@ -30,6 +30,7 @@
 #include "nvn_api.h"
 #include "vk_exec.h"
 #include "vk_ffx.h"
+#include "vk_xess.h"
 #include "vk_fg.h"
 #include "vk_fsr3.h"
 #include "vk_rec.h"
@@ -118,7 +119,7 @@ int vk_upscaler_engine(void) {
     if (e < 0) {
         const char *v = cfg_scene_upscaler();
         e = !strcmp(v, "dlss") ? UPSCALER_DLSS : !strcmp(v, "fsr3") ? UPSCALER_FSR3
-          : !strcmp(v, "fsr4") ? UPSCALER_FSR4 : UPSCALER_OFF;
+          : !strcmp(v, "fsr4") ? UPSCALER_FSR4 : !strcmp(v, "xess") ? UPSCALER_XESS : UPSCALER_OFF;
 #ifndef _WIN32
         if (e == UPSCALER_FSR4) {
             rt_log("dlaa: scene_upscaler = fsr4 runs on Windows only (AMD's FSR SDK has no Linux libraries): off");
@@ -131,10 +132,10 @@ int vk_upscaler_engine(void) {
 
 // The setting's name of an engine, and the name the log gives it.
 static const char *engine_value(int e) {
-    return e == UPSCALER_DLSS ? "dlss" : e == UPSCALER_FSR3 ? "fsr3" : e == UPSCALER_FSR4 ? "fsr4" : "off";
+    return e == UPSCALER_DLSS ? "dlss" : e == UPSCALER_FSR3 ? "fsr3" : e == UPSCALER_FSR4 ? "fsr4" : e == UPSCALER_XESS ? "xess" : "off";
 }
 static const char *engine_name(int e) {
-    return e == UPSCALER_DLSS ? "DLSS" : e == UPSCALER_FSR3 ? "FSR 3.1" : e == UPSCALER_FSR4 ? "FSR 4" : "none";
+    return e == UPSCALER_DLSS ? "DLSS" : e == UPSCALER_FSR3 ? "FSR 3.1" : e == UPSCALER_FSR4 ? "FSR 4" : e == UPSCALER_XESS ? "XeSS" : "none";
 }
 
 // The engine picked at start while the settings still name it (the menu turns it off at once, as dlaa did).
@@ -240,6 +241,7 @@ static int vtable_ok(void) {
 static int objmv;
 
 void vk_dlaa_init(void) {
+    if (vk_upscaler_engine() == UPSCALER_XESS) { vk_xess_init(); objmv = vk_xess_available(); return; }
     objmv = vk_upscaler_engine() == UPSCALER_FSR3;
     if (vk_upscaler_engine() == UPSCALER_FSR4) {
         vk_ffx_init();
@@ -403,6 +405,14 @@ int vk_upscaler_running(void) {
 // picked what they offered for the device (vk_ffx_init), before one an AMD GPU (the libraries decide which Radeons get
 // FSR 4, so another Radeon shows only after that start). FSR 3.1 is built in.
 int vk_upscaler_missing(int engine) {
+    if (engine == UPSCALER_XESS) {
+#ifndef _WIN32
+        return UPSCALER_MISSING_OS;
+#else
+        if (!vk_xess_library()) return UPSCALER_MISSING_DLL;
+        return vk_upscaler_engine() == UPSCALER_XESS && !vk_xess_available() ? UPSCALER_MISSING_GPU : 0;
+#endif
+    }
     if (engine == UPSCALER_FSR4) {
 #ifndef _WIN32
         return UPSCALER_MISSING_OS;
@@ -1573,6 +1583,15 @@ static void evaluate(VkExec *ex, const VkExecTarget *dst) {
     uint64_t c0 = timed ? kern_now_ns() : 0;
     rec_drain();   // NGX and FSR record into the command buffer themselves: the recorder thread must have made every call
     if (timed) T.cpu_drain += kern_now_ns() - c0;
+    if (D.fsr == UPSCALER_XESS) {
+        VkXessDispatch frame = {.color = t->image, .depth = z->image, .motion = e->mv, .output = e->out,
+            .color_view = cv, .depth_view = zv, .motion_view = e->mv_view, .output_view = e->out_view,
+            .color_format = t->format, .depth_format = z->format, .width = w, .height = h,
+            .output_width = ow, .output_height = oh, .jitter_x = jx, .jitter_y = jy,
+            .inverted = cam.inverted, .reset = D.reset, .fence = ex->fence};
+        if (!vk_xess_dispatch(cb, &frame)) { vk_exec_draw_new_cb(ex); return dl_fail("XeSS dispatch", 0); }
+        goto engine_done;
+    }
     if (D.fsr) {
         if (!fsr_evaluate(ex, e, t, z, ow, oh, jx, jy, timed, &cam)) return;
         goto engine_done;
@@ -1678,7 +1697,7 @@ engine_done:
         rt_log("dlaa: %llu frames anti-aliased%s (scene %ux%u, output %ux%u; %llu before the effects, %llu frames without the "
                "DLAA point, %llu with camera motion, %llu with the characters' mask, %llu without a camera, %llu jitter "
                "holds; resets: %llu size, %llu camera, %llu target; reactive mask %llu, without its copy %llu)",
-               (unsigned long long)D.evals, D.fsr == UPSCALER_FSR4 ? " by FSR 4" : D.fsr ? " by FSR 3.1" : "", w, h, ow, oh, (unsigned long long)D.fx_frames, (unsigned long long)D.frames_missed,
+               (unsigned long long)D.evals, D.fsr == UPSCALER_XESS ? " by XeSS" : D.fsr == UPSCALER_FSR4 ? " by FSR 4" : D.fsr ? " by FSR 3.1" : "", w, h, ow, oh, (unsigned long long)D.fx_frames, (unsigned long long)D.frames_missed,
                (unsigned long long)D.mv_frames, (unsigned long long)D.masked, (unsigned long long)D.mv_none,
                (unsigned long long)D.holds, (unsigned long long)D.why[0], (unsigned long long)D.why[1],
                (unsigned long long)D.why[2], (unsigned long long)R.made, (unsigned long long)R.missed);
@@ -2144,10 +2163,13 @@ void vk_dlaa_frame(void) {
     // the engine is fixed for the run: D.fsr never changes while on. FSR 4 runs once AMD's libraries offered it for
     // the device (vk_ffx_init said why not otherwise, and the upscaler stays off)
     int e = vk_upscaler_engine();
-    int fsr = e == UPSCALER_FSR3 || e == UPSCALER_FSR4 ? e : 0;
-    int ready = e == UPSCALER_FSR3 || (e == UPSCALER_FSR4 ? vk_ffx_available() : N.available);
+    int fsr = e == UPSCALER_FSR3 || e == UPSCALER_FSR4 || e == UPSCALER_XESS ? e : 0;
+    int ready = e == UPSCALER_FSR3 || (e == UPSCALER_FSR4 ? vk_ffx_available() : e == UPSCALER_XESS ? vk_xess_available() : N.available);
     int on = ready && vk_upscaler_on();
     vk_fg_frame();
+    static int previous_generator = -1;
+    int generator = vk_fg_engine();
+    if (generator != previous_generator) { D.reset = 1; previous_generator = generator; }
     // DLSS beside frame generation is not tried on a GPU yet: off there until it is
     int dlss = on && !fsr && !D.failed;
     int fg = dlss ? 0 : vk_fg_wanted();
@@ -2159,7 +2181,7 @@ void vk_dlaa_frame(void) {
     if (on != D.on || fg != D.fg) {
         if (on != D.on)
             rt_log("dlaa: %s%s%s", on ? "on" : "off", on && fsr ? " with " : "",
-                   on && fsr == UPSCALER_FSR4 ? vk_ffx_version() : on && fsr ? "FSR 3.1" : "");
+                   on && fsr == UPSCALER_FSR4 ? vk_ffx_version() : on && fsr == UPSCALER_XESS ? "XeSS" : on && fsr ? "FSR 3.1" : "");
         if (fg != D.fg)
             rt_log("dlaa: the scene is %s for frame generation%s%s", fg ? "followed" : "no longer followed",
                    fg && on && !D.failed ? ", beside " : "", fg && on && !D.failed ? engine_name(e) : "");

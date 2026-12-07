@@ -18,7 +18,7 @@ extern "C" {
 
 // The frame generator frame_gen names (TOTK_FRAME_GEN, live: read again after a settings change): off, or AMD FSR 3 on
 // the FidelityFX SDK. The one place that reads the string; an unknown value is off.
-typedef enum { VK_FG_OFF, VK_FG_FSR3 } VkFgEngine;
+typedef enum { VK_FG_OFF, VK_FG_FSR3, VK_FG_XESS } VkFgEngine;
 VkFgEngine vk_fg_engine(void);
 // vk_device.c, after the device exists: with frame_gen = fsr3 makes the shared backend, the optical flow and the
 // frame interpolation contexts and logs one line; otherwise does nothing, and vk_fg_wanted makes them at the first
@@ -46,6 +46,7 @@ typedef struct {
     uint32_t ow, oh;            // the output's (the window texture's)
     float near_m, far_m, fov_y; // the camera's planes (far 0: none) and vertical field of view (radians)
     int inverted, infinite;     // device depth 1 is the near plane; the far plane is at infinity
+    float view_matrix[16], projection_matrix[16]; // row-major, unjittered, device depth 0..1 for XeSS-FG
     float pos[3], up[3], right[3], fwd[3];   // the camera in world space
     int reset;                  // no history: no camera motion this frame, or a cut (vk_fg_camera)
 } VkFgScene;

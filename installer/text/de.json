@@ -223,5 +223,11 @@
  "lang.ru": "Russisch",
  "lang.ko": "Koreanisch",
  "lang.zh-Hans": "Chinesisch (vereinfacht)",
- "lang.zh-Hant": "Chinesisch (traditionell)"
+ "lang.zh-Hant": "Chinesisch (traditionell)",
+ "ui.xess": "Download Intel XeSS (upscaling, frame generation and low latency)",
+ "ui.xess_help": "From Intel's XeSS SDK on GitHub, under the Intel SDK license. Installs the complete XeSS runtime and its license notices in xess/ next to the game. Frame generation requires Windows and a supported graphics driver.",
+ "step.xess": "Intel XeSS",
+ "warn.xess_kept": "Keeping the existing XeSS runtime in {path}; versions will not be mixed.",
+ "warn.xess_download_failed": "Intel XeSS could not be downloaded: {detail}. The game can run without it; setup will retry on its next run.",
+ "phase.xess.download": "Downloading Intel XeSS"
 }

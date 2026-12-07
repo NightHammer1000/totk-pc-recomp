@@ -113,3 +113,11 @@ folder's `licenses/` and in each component's own folder.
 | AppImage type-2 runtime (static; includes libfuse and squashfuse), the AppImage's first part; appimagetool packs the folder and is not distributed | https://github.com/AppImage/type2-runtime | MIT; libfuse LGPL-2.1; squashfuse BSD-2-Clause | the AppImage header |
 | MacNativeGames shader variant list | as in the installer release row above | MIT | `data/shader_list.tsv` |
 | Weeping of the Empire menu cursor: eui's focus box read through ScreenMgr, BoxCursorMgr and the screens' node lists, AnimButton's hit test, the stale-hit-pane fallback to the parts panes, the three writes of moveBoxCursor, the structure offsets (1.0.0; the ScreenMgr instance placed in 1.4.3 by us) | https://github.com/daniel-madrid-07/weeping-of-the-empire @ `df0586cdc5702ca19bbebfa59697e0b6980f6237` (`engine/runtime/totk_menu_cursor.cpp`), Copyright (c) 2026 daniel-madrid-07 | MIT | `runtime/menu_cursor.c` |
+
+| Standalone XeSS DX12 presentation bridge | https://github.com/KillerPixelCrew/ReScaleFrame @ `8fec1933638f22ed6b55e50d436678c828ca6f59`, Copyright (c) 2026 KillerPixelCrew | MIT | `runtime/third_party/xess_bridge/` |
+
+## Standalone XeSS DX12 presentation bridge
+
+`runtime/third_party/xess_bridge` is adapted from [ReScaleFrame](https://github.com/KillerPixelCrew/ReScaleFrame), commit `8fec1933638f22ed6b55e50d436678c828ca6f59`, `runtime/vulkan/xess-fg/bridge.cpp` and `bridge_api.h` (MIT, copyright 2026 KillerPixelCrew). Its license is retained beside the sources. The runtime has no ReScaleFrame dependency.
+
+Intel XeSS SDK 3.0.2 is downloaded into ignored `toolchain/xess` by `tools/fetch_xess.py`. Its headers and runtime DLLs are governed by the SDK license; releases must include its `LICENSE.txt` and `third-party-programs.txt`. Intel SDK source and binaries are not committed here.

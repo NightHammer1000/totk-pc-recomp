@@ -203,6 +203,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                     "above still fit the game image to the window. Takes effect after a restart.",
     [UI_MENU_SCENE_UPSCALER_OFF] = "Off", [UI_MENU_SCENE_UPSCALER_DLSS] = "NVIDIA DLSS",
     [UI_MENU_SCENE_UPSCALER_FSR3] = "AMD FSR 3.1", [UI_MENU_SCENE_UPSCALER_FSR4] = "AMD FSR 4",
+    [UI_MENU_SCENE_UPSCALER_XESS] = "Intel XeSS", [UI_MENU_SCENE_UPSCALER_NO_XESS] = "XeSS requires Windows, libxess.dll in xess/ next to the executable, and a supported driver.",
     [UI_MENU_SCENE_UPSCALER_NO_FSR4_GPU] = "FSR 4: not offered for this GPU",
     [UI_MENU_SCENE_UPSCALER_NO_FSR4_DLL] = "FSR 4: AMD's FSR libraries are missing",
     [UI_MENU_SCENE_UPSCALER_NO_FSR4_OS] = "FSR 4: Windows only",
@@ -221,7 +222,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_FRAME_QUEUE] = "Frame queue",
     [UI_MENU_FRAME_QUEUE_DESC] = "The game starts a frame while the previous one waits for its turn on screen: far fewer "
                                  "dropped frames at the limit, up to one frame more input delay. Applies at once.",
-    [UI_MENU_FRAME_GEN] = "Frame generation", [UI_MENU_FRAME_GEN_OFF] = "Off", [UI_MENU_FRAME_GEN_FSR3] = "AMD FSR 3",
+    [UI_MENU_FRAME_GEN] = "Frame generation", [UI_MENU_FRAME_GEN_OFF] = "Off", [UI_MENU_FRAME_GEN_FSR3] = "AMD FSR 3", [UI_MENU_FRAME_GEN_XESS] = "Intel XeSS",
     [UI_MENU_FRAME_GEN_DESC] = "A generated picture between each two the game draws: twice the pictures on screen, the "
                                "game at half the frame limit and the controls about half a frame later. For displays "
                                "of 120 Hz and more. Not with DLSS or HDR. Applies at once.",
@@ -888,6 +889,7 @@ static const char *const text_ru[UI_TEXT_COUNT] = {
                                     "подгоняют изображение игры под окно. Действует после перезапуска.",
     [UI_MENU_SCENE_UPSCALER_OFF] = "Выкл", [UI_MENU_SCENE_UPSCALER_DLSS] = "NVIDIA DLSS",
     [UI_MENU_SCENE_UPSCALER_FSR3] = "AMD FSR 3.1", [UI_MENU_SCENE_UPSCALER_FSR4] = "AMD FSR 4",
+    [UI_MENU_SCENE_UPSCALER_XESS] = "Intel XeSS", [UI_MENU_SCENE_UPSCALER_NO_XESS] = "XeSS requires Windows, libxess.dll in xess/ next to the executable, and a supported driver.",
     [UI_MENU_SCENE_UPSCALER_NO_FSR4_GPU] = "FSR 4: недоступен для этой видеокарты",
     [UI_MENU_SCENE_UPSCALER_NO_FSR4_DLL] = "FSR 4: нет библиотек FSR от AMD",
     [UI_MENU_SCENE_UPSCALER_NO_FSR4_OS] = "FSR 4: только Windows",
@@ -905,7 +907,7 @@ static const char *const text_ru[UI_TEXT_COUNT] = {
     [UI_MENU_FRAME_QUEUE] = "Очередь кадров",
     [UI_MENU_FRAME_QUEUE_DESC] = "Игра начинает кадр, пока предыдущий ждёт показа: намного меньше пропущенных кадров на "
                                  "лимите, задержка ввода больше не более чем на кадр. Применяется сразу.",
-    [UI_MENU_FRAME_GEN] = "Генерация кадров", [UI_MENU_FRAME_GEN_OFF] = "Выкл.", [UI_MENU_FRAME_GEN_FSR3] = "AMD FSR 3",
+    [UI_MENU_FRAME_GEN] = "Генерация кадров", [UI_MENU_FRAME_GEN_OFF] = "Выкл.", [UI_MENU_FRAME_GEN_FSR3] = "AMD FSR 3", [UI_MENU_FRAME_GEN_XESS] = "Intel XeSS",
     [UI_MENU_FRAME_GEN_DESC] = "Сгенерированный кадр между каждыми двумя, что рисует игра: на экране вдвое больше "
                                "кадров, игра идёт на половине лимита, управление отвечает примерно на полкадра позже. "
                                "Для мониторов от 120 Гц. Не работает с DLSS и HDR. Применяется сразу.",
@@ -1526,7 +1528,7 @@ static const char *const text_pt_br[UI_TEXT_COUNT] = {
     [UI_MENU_FRAME_QUEUE] = "Fila de quadros",
     [UI_MENU_FRAME_QUEUE_DESC] = "O jogo começa um quadro enquanto o anterior espera a vez de aparecer: muito menos quadros "
                                  "perdidos no limite, com até um quadro a mais de atraso na entrada. Vale na hora.",
-    [UI_MENU_FRAME_GEN] = "Geração de quadros", [UI_MENU_FRAME_GEN_OFF] = "Desligado", [UI_MENU_FRAME_GEN_FSR3] = "AMD FSR 3",
+    [UI_MENU_FRAME_GEN] = "Geração de quadros", [UI_MENU_FRAME_GEN_OFF] = "Desligado", [UI_MENU_FRAME_GEN_FSR3] = "AMD FSR 3", [UI_MENU_FRAME_GEN_XESS] = "Intel XeSS",
     [UI_MENU_FRAME_GEN_DESC] = "Um quadro gerado entre cada dois que o jogo desenha: o dobro de quadros na tela, o "
                                "jogo na metade do limite e os controles cerca de meio quadro mais tarde. Para telas de "
                                "120 Hz ou mais. Não funciona com DLSS nem HDR. Vale na hora.",
@@ -2047,6 +2049,7 @@ static const char *const text_pt_br[UI_TEXT_COUNT] = {
                                     "janela. Vale após reiniciar.",
     [UI_MENU_SCENE_UPSCALER_OFF] = "Desligado", [UI_MENU_SCENE_UPSCALER_DLSS] = "NVIDIA DLSS",
     [UI_MENU_SCENE_UPSCALER_FSR3] = "AMD FSR 3.1", [UI_MENU_SCENE_UPSCALER_FSR4] = "AMD FSR 4",
+    [UI_MENU_SCENE_UPSCALER_XESS] = "Intel XeSS", [UI_MENU_SCENE_UPSCALER_NO_XESS] = "XeSS requires Windows, libxess.dll in xess/ next to the executable, and a supported driver.",
     [UI_MENU_SCENE_UPSCALER_NO_FSR4_GPU] = "FSR 4: não oferecido para esta GPU",
     [UI_MENU_SCENE_UPSCALER_NO_FSR4_DLL] = "FSR 4: faltam as bibliotecas FSR da AMD",
     [UI_MENU_SCENE_UPSCALER_NO_FSR4_OS] = "FSR 4: só no Windows",
@@ -2285,7 +2288,7 @@ static const char *const text_zh_hans[UI_TEXT_COUNT] = {
     [UI_MENU_FPS_DISPLAY_HZ] = "显示器刷新率（%.0f Hz）",
     [UI_MENU_FRAME_QUEUE] = "帧队列",
     [UI_MENU_FRAME_QUEUE_DESC] = "前一帧等待显示时游戏就开始绘制下一帧：在帧率上限下掉帧大幅减少，输入延迟最多增加一帧。立即生效。",
-    [UI_MENU_FRAME_GEN] = "帧生成", [UI_MENU_FRAME_GEN_OFF] = "关", [UI_MENU_FRAME_GEN_FSR3] = "AMD FSR 3",
+    [UI_MENU_FRAME_GEN] = "帧生成", [UI_MENU_FRAME_GEN_OFF] = "关", [UI_MENU_FRAME_GEN_FSR3] = "AMD FSR 3", [UI_MENU_FRAME_GEN_XESS] = "Intel XeSS",
     [UI_MENU_FRAME_GEN_DESC] = "在游戏绘制的每两帧之间插入一帧生成画面：屏幕上的帧数翻倍，游戏以帧率上限的一半运行，操作响应约晚半帧。适合 120 Hz 及以上的显示器。不能与 DLSS 或 HDR 同时使用。立即生效。",
     [UI_MENU_REALTIME] = "游戏速度跟随时钟",
     [UI_MENU_REALTIME_DESC] = "按真实时间推进游戏，帧率低时游戏速度也不会变慢。",
@@ -2839,6 +2842,7 @@ static const char *const text_zh_hans[UI_TEXT_COUNT] = {
                                     "方式和锐度仍负责把游戏画面适配到窗口。重启后生效。",
     [UI_MENU_SCENE_UPSCALER_OFF] = "关", [UI_MENU_SCENE_UPSCALER_DLSS] = "NVIDIA DLSS",
     [UI_MENU_SCENE_UPSCALER_FSR3] = "AMD FSR 3.1", [UI_MENU_SCENE_UPSCALER_FSR4] = "AMD FSR 4",
+    [UI_MENU_SCENE_UPSCALER_XESS] = "Intel XeSS", [UI_MENU_SCENE_UPSCALER_NO_XESS] = "XeSS requires Windows, libxess.dll in xess/ next to the executable, and a supported driver.",
     [UI_MENU_SCENE_UPSCALER_NO_FSR4_GPU] = "FSR 4：此显卡不提供",
     [UI_MENU_SCENE_UPSCALER_NO_FSR4_DLL] = "FSR 4：缺少 AMD 的 FSR 库",
     [UI_MENU_SCENE_UPSCALER_NO_FSR4_OS] = "FSR 4：仅限 Windows",
@@ -3124,6 +3128,7 @@ static const char *const text_de[UI_TEXT_COUNT] = {
     [UI_MENU_FSR_SHARPNESS] = "FSR-Schärfe",
     [UI_MENU_FSR_SHARPNESS_DESC] = "Nachschärfen der 3D-Szene nach AMD FSR 3.1 oder FSR 4; 0 schaltet es aus.",
     [UI_MENU_SCENE_UPSCALER_FSR4] = "AMD FSR 4",
+    [UI_MENU_SCENE_UPSCALER_XESS] = "Intel XeSS", [UI_MENU_SCENE_UPSCALER_NO_XESS] = "XeSS requires Windows, libxess.dll in xess/ next to the executable, and a supported driver.",
     [UI_MENU_SCENE_UPSCALER_NO_FSR4_GPU] = "FSR 4: für diese GPU nicht angeboten",
     [UI_MENU_SCENE_UPSCALER_NO_FSR4_DLL] = "FSR 4: Die FSR-Bibliotheken von AMD fehlen",
     [UI_MENU_SCENE_UPSCALER_NO_FSR4_OS] = "FSR 4: nur unter Windows",
@@ -3145,7 +3150,7 @@ static const char *const text_de[UI_TEXT_COUNT] = {
                                  "Bild mehr Eingabeverzögerung. Wirkt sofort.",
     [UI_MENU_FRAME_GEN] = "Bildgenerierung",
     [UI_MENU_FRAME_GEN_OFF] = "Aus",
-    [UI_MENU_FRAME_GEN_FSR3] = "AMD FSR 3",
+    [UI_MENU_FRAME_GEN_FSR3] = "AMD FSR 3", [UI_MENU_FRAME_GEN_XESS] = "Intel XeSS",
     [UI_MENU_FRAME_GEN_DESC] = "Ein erzeugtes Bild zwischen je zwei, die das Spiel zeichnet: doppelt so viele Bilder "
                                "auf dem Bildschirm, das Spiel bei der halben Bildratenbegrenzung und die Steuerung "
                                "etwa ein halbes Bild später. Für Bildschirme mit 120 Hz und mehr. Nicht mit DLSS oder "
@@ -4067,6 +4072,7 @@ static const char *const text_fr[UI_TEXT_COUNT] = {
     [UI_MENU_FSR_SHARPNESS] = "Netteté FSR",
     [UI_MENU_FSR_SHARPNESS_DESC] = "Netteté de la scène 3D après AMD FSR 3.1 ou FSR 4 ; 0 la désactive.",
     [UI_MENU_SCENE_UPSCALER_FSR4] = "AMD FSR 4",
+    [UI_MENU_SCENE_UPSCALER_XESS] = "Intel XeSS", [UI_MENU_SCENE_UPSCALER_NO_XESS] = "XeSS requires Windows, libxess.dll in xess/ next to the executable, and a supported driver.",
     [UI_MENU_SCENE_UPSCALER_NO_FSR4_GPU] = "FSR 4 : non proposé pour ce GPU",
     [UI_MENU_SCENE_UPSCALER_NO_FSR4_DLL] = "FSR 4 : les bibliothèques FSR d'AMD sont absentes",
     [UI_MENU_SCENE_UPSCALER_NO_FSR4_OS] = "FSR 4 : Windows uniquement",
@@ -4088,7 +4094,7 @@ static const char *const text_fr[UI_TEXT_COUNT] = {
                                  "S'applique immédiatement.",
     [UI_MENU_FRAME_GEN] = "Génération d'images",
     [UI_MENU_FRAME_GEN_OFF] = "Désactivé",
-    [UI_MENU_FRAME_GEN_FSR3] = "AMD FSR 3",
+    [UI_MENU_FRAME_GEN_FSR3] = "AMD FSR 3", [UI_MENU_FRAME_GEN_XESS] = "Intel XeSS",
     [UI_MENU_FRAME_GEN_DESC] = "Une image générée entre chaque paire d'images que dessine le jeu : deux fois plus "
                                "d'images à l'écran, le jeu à la moitié de la limite d'images et les commandes environ "
                                "une demi-image plus tard. Pour les écrans de 120 Hz et plus. Pas avec DLSS ni HDR. "
@@ -5025,6 +5031,7 @@ static const char *const text_es[UI_TEXT_COUNT] = {
     [UI_MENU_FSR_SHARPNESS] = "Nitidez de FSR",
     [UI_MENU_FSR_SHARPNESS_DESC] = "Nitidez de la escena 3D tras AMD FSR 3.1 o FSR 4; 0 la desactiva.",
     [UI_MENU_SCENE_UPSCALER_FSR4] = "AMD FSR 4",
+    [UI_MENU_SCENE_UPSCALER_XESS] = "Intel XeSS", [UI_MENU_SCENE_UPSCALER_NO_XESS] = "XeSS requires Windows, libxess.dll in xess/ next to the executable, and a supported driver.",
     [UI_MENU_SCENE_UPSCALER_NO_FSR4_GPU] = "FSR 4: no disponible para esta GPU",
     [UI_MENU_SCENE_UPSCALER_NO_FSR4_DLL] = "FSR 4: faltan las bibliotecas FSR de AMD",
     [UI_MENU_SCENE_UPSCALER_NO_FSR4_OS] = "FSR 4: solo en Windows",
@@ -5046,7 +5053,7 @@ static const char *const text_es[UI_TEXT_COUNT] = {
                                  "de los controles. Se aplica al momento.",
     [UI_MENU_FRAME_GEN] = "Generación de fotogramas",
     [UI_MENU_FRAME_GEN_OFF] = "No",
-    [UI_MENU_FRAME_GEN_FSR3] = "AMD FSR 3",
+    [UI_MENU_FRAME_GEN_FSR3] = "AMD FSR 3", [UI_MENU_FRAME_GEN_XESS] = "Intel XeSS",
     [UI_MENU_FRAME_GEN_DESC] = "Una imagen generada entre cada dos que dibuja el juego: el doble de imágenes en "
                                "pantalla, el juego a la mitad del límite de fotogramas y los controles, alrededor de "
                                "medio fotograma más tarde. Para pantallas de 120 Hz o más. No funciona con DLSS ni "
@@ -5968,6 +5975,7 @@ static const char *const text_it[UI_TEXT_COUNT] = {
     [UI_MENU_FSR_SHARPNESS] = "Nitidezza FSR",
     [UI_MENU_FSR_SHARPNESS_DESC] = "Nitidezza della scena 3D dopo AMD FSR 3.1 o FSR 4; 0 la disattiva.",
     [UI_MENU_SCENE_UPSCALER_FSR4] = "AMD FSR 4",
+    [UI_MENU_SCENE_UPSCALER_XESS] = "Intel XeSS", [UI_MENU_SCENE_UPSCALER_NO_XESS] = "XeSS requires Windows, libxess.dll in xess/ next to the executable, and a supported driver.",
     [UI_MENU_SCENE_UPSCALER_NO_FSR4_GPU] = "FSR 4: non disponibile per questa GPU",
     [UI_MENU_SCENE_UPSCALER_NO_FSR4_DLL] = "FSR 4: mancano le librerie FSR di AMD",
     [UI_MENU_SCENE_UPSCALER_NO_FSR4_OS] = "FSR 4: solo su Windows",
@@ -5989,7 +5997,7 @@ static const char *const text_it[UI_TEXT_COUNT] = {
                                  "ritardo dei comandi. Si applica subito.",
     [UI_MENU_FRAME_GEN] = "Generazione fotogrammi",
     [UI_MENU_FRAME_GEN_OFF] = "No",
-    [UI_MENU_FRAME_GEN_FSR3] = "AMD FSR 3",
+    [UI_MENU_FRAME_GEN_FSR3] = "AMD FSR 3", [UI_MENU_FRAME_GEN_XESS] = "Intel XeSS",
     [UI_MENU_FRAME_GEN_DESC] = "Un'immagine generata tra ogni due che il gioco disegna: il doppio delle immagini "
                                "sullo schermo, il gioco a metà del limite fotogrammi e i comandi circa mezzo "
                                "fotogramma più tardi. Per schermi da 120 Hz in su. Non con DLSS o HDR. Si applica "
@@ -6916,6 +6924,7 @@ static const char *const text_nl[UI_TEXT_COUNT] = {
     [UI_MENU_FSR_SHARPNESS] = "FSR-scherpte",
     [UI_MENU_FSR_SHARPNESS_DESC] = "Verscherping van de 3D-scène na AMD FSR 3.1 of FSR 4; 0 schakelt het uit.",
     [UI_MENU_SCENE_UPSCALER_FSR4] = "AMD FSR 4",
+    [UI_MENU_SCENE_UPSCALER_XESS] = "Intel XeSS", [UI_MENU_SCENE_UPSCALER_NO_XESS] = "XeSS requires Windows, libxess.dll in xess/ next to the executable, and a supported driver.",
     [UI_MENU_SCENE_UPSCALER_NO_FSR4_GPU] = "FSR 4: niet beschikbaar voor deze GPU",
     [UI_MENU_SCENE_UPSCALER_NO_FSR4_DLL] = "FSR 4: de FSR-bibliotheken van AMD ontbreken",
     [UI_MENU_SCENE_UPSCALER_NO_FSR4_OS] = "FSR 4: alleen op Windows",
@@ -6937,7 +6946,7 @@ static const char *const text_nl[UI_TEXT_COUNT] = {
                                  "invoervertraging. Werkt meteen.",
     [UI_MENU_FRAME_GEN] = "Beeldgeneratie",
     [UI_MENU_FRAME_GEN_OFF] = "Uit",
-    [UI_MENU_FRAME_GEN_FSR3] = "AMD FSR 3",
+    [UI_MENU_FRAME_GEN_FSR3] = "AMD FSR 3", [UI_MENU_FRAME_GEN_XESS] = "Intel XeSS",
     [UI_MENU_FRAME_GEN_DESC] = "Een gegenereerd beeld tussen elke twee die het spel tekent: twee keer zoveel beelden "
                                "op het scherm, het spel op de helft van de beeldlimiet en de besturing ongeveer een "
                                "half beeld later. Voor schermen van 120 Hz en meer. Niet met DLSS of HDR. Werkt "
@@ -7804,6 +7813,7 @@ static const char *const text_ja[UI_TEXT_COUNT] = {
     [UI_MENU_FSR_SHARPNESS] = "FSR シャープネス",
     [UI_MENU_FSR_SHARPNESS_DESC] = "AMD FSR 3.1 または FSR 4 の後の 3D シーンのシャープ化です。0 でオフになります。",
     [UI_MENU_SCENE_UPSCALER_FSR4] = "AMD FSR 4",
+    [UI_MENU_SCENE_UPSCALER_XESS] = "Intel XeSS", [UI_MENU_SCENE_UPSCALER_NO_XESS] = "XeSS requires Windows, libxess.dll in xess/ next to the executable, and a supported driver.",
     [UI_MENU_SCENE_UPSCALER_NO_FSR4_GPU] = "FSR 4: この GPU では利用できません",
     [UI_MENU_SCENE_UPSCALER_NO_FSR4_DLL] = "FSR 4: AMD の FSR ライブラリがありません",
     [UI_MENU_SCENE_UPSCALER_NO_FSR4_OS] = "FSR 4: Windows のみ",
@@ -7822,7 +7832,7 @@ static const char *const text_ja[UI_TEXT_COUNT] = {
     [UI_MENU_FRAME_QUEUE_DESC] = "前のフレームが画面に出る順番を待つ間に、ゲームが次のフレームを始めます: 上限でのフレーム落ちが大幅に減り、入力遅延が最大 1 フレーム増えます。すぐに反映されます。",
     [UI_MENU_FRAME_GEN] = "フレーム生成",
     [UI_MENU_FRAME_GEN_OFF] = "オフ",
-    [UI_MENU_FRAME_GEN_FSR3] = "AMD FSR 3",
+    [UI_MENU_FRAME_GEN_FSR3] = "AMD FSR 3", [UI_MENU_FRAME_GEN_XESS] = "Intel XeSS",
     [UI_MENU_FRAME_GEN_DESC] = "ゲームが描く 2 枚の画像の間に、生成した画像を 1 枚入れます: 画面上の画像は 2 倍になり、ゲームはフレーム上限の半分で動き、操作は約半フレーム遅れます。120 "
                                "Hz 以上のディスプレイ向けです。DLSS や HDR とは併用できません。すぐに反映されます。",
     [UI_MENU_REALTIME] = "ゲーム速度を時計に合わせる",
@@ -8588,6 +8598,7 @@ static const char *const text_ko[UI_TEXT_COUNT] = {
     [UI_MENU_FSR_SHARPNESS] = "FSR 선명도",
     [UI_MENU_FSR_SHARPNESS_DESC] = "AMD FSR 3.1 또는 FSR 4 이후 3D 장면의 선명도를 높입니다. 0이면 꺼집니다.",
     [UI_MENU_SCENE_UPSCALER_FSR4] = "AMD FSR 4",
+    [UI_MENU_SCENE_UPSCALER_XESS] = "Intel XeSS", [UI_MENU_SCENE_UPSCALER_NO_XESS] = "XeSS requires Windows, libxess.dll in xess/ next to the executable, and a supported driver.",
     [UI_MENU_SCENE_UPSCALER_NO_FSR4_GPU] = "FSR 4: 이 GPU에서는 제공되지 않음",
     [UI_MENU_SCENE_UPSCALER_NO_FSR4_DLL] = "FSR 4: AMD FSR 라이브러리가 없음",
     [UI_MENU_SCENE_UPSCALER_NO_FSR4_OS] = "FSR 4: Windows 전용",
@@ -8607,7 +8618,7 @@ static const char *const text_ko[UI_TEXT_COUNT] = {
                                  "1프레임 늘어납니다. 즉시 적용됩니다.",
     [UI_MENU_FRAME_GEN] = "프레임 생성",
     [UI_MENU_FRAME_GEN_OFF] = "끄기",
-    [UI_MENU_FRAME_GEN_FSR3] = "AMD FSR 3",
+    [UI_MENU_FRAME_GEN_FSR3] = "AMD FSR 3", [UI_MENU_FRAME_GEN_XESS] = "Intel XeSS",
     [UI_MENU_FRAME_GEN_DESC] = "게임이 그리는 두 프레임 사이마다 생성된 프레임을 넣습니다. 화면의 프레임은 두 배가 되고, 게임은 프레임 제한의 절반으로 돌며 조작은 약 반 프레임 "
                                "늦어집니다. 120 Hz 이상 디스플레이용입니다. DLSS나 HDR과는 함께 쓸 수 없습니다. 즉시 적용됩니다.",
     [UI_MENU_REALTIME] = "게임 속도를 시계에 맞추기",
@@ -9359,6 +9370,7 @@ static const char *const text_vi[UI_TEXT_COUNT] = {
     [UI_MENU_FSR_SHARPNESS] = "Độ sắc nét FSR",
     [UI_MENU_FSR_SHARPNESS_DESC] = "Làm nét cảnh 3D sau AMD FSR 3.1 hoặc FSR 4; 0 là tắt.",
     [UI_MENU_SCENE_UPSCALER_FSR4] = "AMD FSR 4",
+    [UI_MENU_SCENE_UPSCALER_XESS] = "Intel XeSS", [UI_MENU_SCENE_UPSCALER_NO_XESS] = "XeSS requires Windows, libxess.dll in xess/ next to the executable, and a supported driver.",
     [UI_MENU_SCENE_UPSCALER_NO_FSR4_GPU] = "FSR 4: không hỗ trợ GPU này",
     [UI_MENU_SCENE_UPSCALER_NO_FSR4_DLL] = "FSR 4: thiếu thư viện FSR của AMD",
     [UI_MENU_SCENE_UPSCALER_NO_FSR4_OS] = "FSR 4: chỉ trên Windows",
@@ -9372,7 +9384,7 @@ static const char *const text_vi[UI_TEXT_COUNT] = {
     [UI_MENU_FRAME_QUEUE] = "Hàng đợi khung hình",
     [UI_MENU_FRAME_QUEUE_DESC] = "Game bắt đầu một khung hình trong lúc khung trước đang chờ đến lượt lên màn hình: ít rớt "
                                  "khung hơn hẳn ở mức giới hạn, đổi lại trễ điều khiển thêm tối đa một khung hình. Áp dụng ngay.",
-    [UI_MENU_FRAME_GEN] = "Tạo khung hình", [UI_MENU_FRAME_GEN_OFF] = "Tắt", [UI_MENU_FRAME_GEN_FSR3] = "AMD FSR 3",
+    [UI_MENU_FRAME_GEN] = "Tạo khung hình", [UI_MENU_FRAME_GEN_OFF] = "Tắt", [UI_MENU_FRAME_GEN_FSR3] = "AMD FSR 3", [UI_MENU_FRAME_GEN_XESS] = "Intel XeSS",
     [UI_MENU_FRAME_GEN_DESC] = "Một hình được tạo ra giữa mỗi hai hình game vẽ: số hình trên màn hình gấp đôi, game chạy ở "
                                "một nửa giới hạn khung hình và điều khiển trễ thêm khoảng nửa khung hình. Dành cho màn hình "
                                "từ 120 Hz trở lên. Không dùng cùng DLSS hoặc HDR. Áp dụng ngay.",

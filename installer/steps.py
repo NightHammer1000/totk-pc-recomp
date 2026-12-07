@@ -1,5 +1,5 @@
-"""The twelve setup steps of docs/installer.md: check, kit, fonts, extract, lift, compile, prepare, pc_prompts,
-shapes, dlss, fsr, cleanup.
+"""The thirteen setup steps of docs/installer.md: check, kit, fonts, extract, lift, compile, prepare, pc_prompts,
+shapes, dlss, fsr, xess, cleanup.
 
 Extraction runs in this process through tools/extract.py (the package's sibling tools/, which ships with it); fonts
 runs the vendored extract_shared_fonts.py on the firmware folder; lift, compile and prepare run the bundled Python on
@@ -2051,6 +2051,70 @@ class Fsr(Step):
         return {'installed': FSR_VERSION}
 
 
+
+# Intel XeSS SDK 3.0.2: an optional complete runtime set, never mixed with another version.
+XESS_VERSION = '3.0.2'
+XESS_BASE = 'https://raw.githubusercontent.com/intel/xess/v3.0.2/'
+XESS_FILES = (
+    ('bin/libxess.dll', 'libxess.dll', 77795704, '251659dd84a3e84de67c886a4186e01f3eca49b00641906fe38bb6b807e5d5b7'),
+    ('bin/libxess_fg.dll', 'libxess_fg.dll', 22957432, 'ec5e0c65e075570c6ede72618bb666d0be0c2e10b2ea9762c0fe8cb8e375ab27'),
+    ('bin/libxell.dll', 'libxell.dll', 415368, 'd2030dcd694fda8f2ec7e044b13e6db8f0b56d4ba9113a5efad334e3f3ded8c7'),
+    ('LICENSE.txt', 'LICENSE.txt', 4194, '784be42c39a4a4d03cf85d88e15e59d75828fca773ce45b8dbfffbd7eaf208df'),
+    ('third-party-programs.txt', 'third-party-programs.txt', 35788, 'e8d8899dbfc4de0e8ca25560be9358e03c1405d7c956d20a1838c3c709b9b51c'),
+)
+
+
+class Xess(Step):
+    """With --xess on Windows: Intel's SR, FG and XeLL DLLs and their license notices."""
+    id = 'xess'
+
+    def key(self, ctx):
+        return fingerprint('xess-1', XESS_VERSION, bool(getattr(ctx.options, 'xess', False)))
+
+    def current(self, ctx, record):
+        if record.get('failed'):
+            return False
+        return not record.get('installed') or all((ctx.dest / 'xess' / name).is_file() for _, name, _, _ in XESS_FILES)
+
+    def run(self, ctx):
+        if not getattr(ctx.options, 'xess', False) or os.name != 'nt':
+            return {}
+        dest = ctx.dest / 'xess'
+        if any((dest / name).is_file() and file_sha256(dest / name) != sha
+               for _, name, _, sha in XESS_FILES):
+            ctx.reporter.warning('warn.xess_kept', path=str(dest))
+            return {'kept': True}
+        missing = [item for item in XESS_FILES if not (dest / item[1]).is_file()]
+        total, done = sum(item[2] for item in missing), 0
+        staged = []
+        try:
+            for source, name, size, sha in missing:
+                part = ctx.temp / 'xess-download' / (name + '.part')
+                part.parent.mkdir(parents=True, exist_ok=True)
+                staged.append((part, dest / name))
+                digest, got = hashlib.sha256(), 0
+                with urllib.request.urlopen(XESS_BASE + source, timeout=60) as response, part.open('wb') as output:
+                    while block := response.read(1 << 20):
+                        output.write(block)
+                        digest.update(block)
+                        got += len(block)
+                        ctx.reporter.progress('xess', 'download', done + got, total, 'bytes')
+                if got != size or digest.hexdigest() != sha:
+                    raise OSError(f'XeSS checksum mismatch: {name}')
+                done += got
+            dest.mkdir(parents=True, exist_ok=True)
+            for part, target in staged:
+                replace_file(part, target)
+        except (OSError, http.client.HTTPException) as error:
+            ctx.reporter.warning('warn.xess_download_failed', detail=str(error)[:300])
+            return {'failed': True}
+        finally:
+            for part, _ in staged:
+                if part.exists():
+                    remove(part)
+        return {'installed': XESS_VERSION}
+
+
 # ---- 9. clean up
 
 class Cleanup(Step):
@@ -2133,5 +2197,5 @@ def romfs_problem(romfs, expected):
 
 
 def all_steps():
-    return [Check(), Kit(), Fonts(), Extract(), Lift(), Compile(), Prepare(), PcPrompts(), Shapes(), Dlss(), Fsr(),
+    return [Check(), Kit(), Fonts(), Extract(), Lift(), Compile(), Prepare(), PcPrompts(), Shapes(), Dlss(), Fsr(), Xess(),
             Cleanup()]

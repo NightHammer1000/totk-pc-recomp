@@ -39,6 +39,7 @@
 #include <zstd.h>
 
 #include "cfg.h"
+#include "vk_xess.h"
 #include "host.h"
 #include "mods.h"
 #include "ov.h"
@@ -132,7 +133,7 @@ int res_ffx_dlls(void) {
 // 4 AMD's two libraries (ffx_dlls); FSR 3.1 is built in (vk_fsr3.cpp). Off: nothing to run.
 static int upscaler_ready(void) {
     int e = vk_upscaler_engine();
-    return e == UPSCALER_DLSS ? res_dlss_dll() : e == UPSCALER_FSR4 ? res_ffx_dlls() : e == UPSCALER_FSR3;
+    return e == UPSCALER_XESS ? vk_xess_library() : e == UPSCALER_DLSS ? res_dlss_dll() : e == UPSCALER_FSR4 ? res_ffx_dlls() : e == UPSCALER_FSR3;
 }
 
 static uint64_t shadow_kib(void);
@@ -180,7 +181,10 @@ static double dlss_share(const char *m) {
                        "scene follows render_scale", m);
 #endif
             }
-            return ready ? dlss[i].k : 0;
+            double share = dlss[i].k;
+            if (vk_upscaler_engine() == UPSCALER_XESS)
+                share = i == 0 ? 1.0 / 1.7 : i == 1 ? 0.5 : i == 2 ? 1.0 / 2.3 : 1.0 / 3.0;
+            return ready ? share : 0;
         }
     return 0;
 }
